@@ -7,52 +7,61 @@ use super::{relayer::*, *};
 
 const MIN_BITS: u32 = 0x1d00_ffff;
 
-/// The first block of a difficulty period is 80640. The other blocks use the minimum difficulty.
-///
-/// They are from the tests of `ckb-bitcoin-spv-verifier`.
-const HEADERS: [(u32, &str); 4] = [
-    (80638, "000000202af5dd3e59ae95e237bde67f55b837b9c2902b41e9915bd67b025b0000000000d8894a8e12697e4c945510280cd9d23753c3513ac39d0490d328a0e306314fe283931568ffff001d190928af"),
-    (80639, "00000020d17cad832f9b536dc1ae7d3dcb23126d121ba7f9b20484442d4be032000000005400e842dc8ee819a5953ada92aa937b0c86bf82d60861fcd9792a06fd708a1234981568ffff001d9743250e"),
-    (80640, "00a0d028899f5ecb3f265b3a137443c45252215ae938f6b579ddb5c04262596f0000000009c774e44a06f466c3e94a1dfcc069d3742098088c868e59515f58117ee10f4ecda0156850220519cf28df2c"),
-    (80641, "000000207f8e14cd783f36405ac45b5ac82e1a3110ed2fba800700cb0100000000000000e92e6feb481a262447de6e2dba23d1ba60917e5f8765598440c90f89fd31b24b7ea51568ffff001d05116df9"),
-];
+/// The headers of the blocks from 78600 to 80655, which are concatenated. They are from the API of
+/// `mempool.space`. The first blocks of difficulty periods are 78624 and 80640.
+const HEADERS: &[u8] = include_bytes!("testnet4_headers.bin");
+const FIRST_HEIGHT: u32 = 78600;
+const LAST_HEIGHT: u32 = 80655;
+/// The time and the bits of the block 76608, the first block of the period before 78624.
+const PREV_PERIOD_START: (u32, u32) = (1_744_262_793, 0x1907_a81f);
+/// The bits of the block 74592, the first block of the period before 76608.
+const FIRST_PERIOD_BITS: u32 = 0x1906_224d;
 /// The time and the bits of the block 78624, the first block of the previous period.
 const PERIOD_START: (u32, u32) = (1_745_204_073, 0x1905_f649);
 /// The bits of the block 80640.
 const NEXT_PERIOD_BITS: u32 = 0x1905_2250;
 
 fn header(height: u32) -> HeaderBytes {
-    let (_, hex) = HEADERS.iter().find(|(h, _)| *h == height).unwrap();
-    let mut raw = [0; 80];
-    for (index, byte) in raw.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).unwrap();
-    }
-    raw
+    let index = (height - FIRST_HEIGHT) as usize;
+    HEADERS
+        .chunks_exact(80)
+        .nth(index)
+        .unwrap()
+        .try_into()
+        .unwrap()
 }
 
 fn time(height: u32) -> u32 {
     header_of(&header(height)).time
 }
 
-/// The context of the block 80638. The times of the blocks before it, the total work, and the bits
-/// of the period before are not the real ones.
-fn checkpoint() -> BlockContext {
-    let tip = header_of(&header(80638));
+/// The context of a real block, but the total work is not the real one.
+fn checkpoint_at(height: u32, period_start: (u32, u32), prev_period_bits: u32) -> BlockContext {
+    let tip = header_of(&header(height));
     let mut last_times = [0; 11];
-    for (index, time) in last_times.iter_mut().enumerate() {
-        // The minimum difficulty requires more than 20 minutes.
-        *time = tip.time - 1201 * (10 - index as u32);
+    for (last_time, height) in last_times.iter_mut().zip(height - 10..) {
+        *last_time = time(height);
     }
     BlockContext {
-        height: 80638,
+        height,
         block_hash: tip.block_hash().to_byte_array(),
         chainwork: [0; 32],
-        bits: MIN_BITS,
-        period_bits: PERIOD_START.1,
-        prev_period_bits: 0,
-        period_start_time: PERIOD_START.0,
+        bits: tip.bits.to_consensus(),
+        period_bits: period_start.1,
+        prev_period_bits,
+        period_start_time: period_start.0,
         last_times,
     }
+}
+
+/// The block 80638 uses the minimum difficulty.
+fn checkpoint() -> BlockContext {
+    checkpoint_at(80638, PERIOD_START, PREV_PERIOD_START.1)
+}
+
+/// The next blocks are more than a whole difficulty period, with two difficulty adjustments.
+fn early_checkpoint() -> BlockContext {
+    checkpoint_at(78610, PREV_PERIOD_START, FIRST_PERIOD_BITS)
 }
 
 /// The context of a real block.
@@ -271,4 +280,71 @@ fn chain_is_the_same_as_a_restored_one() {
         );
         assert_eq!(Ok(&chain), restored.as_ref());
     }
+}
+
+#[test]
+fn append_a_whole_difficulty_period() {
+    let mut relayer = Relayer::new(Network::Testnet4, early_checkpoint());
+    let headers: Vec<_> = (78611..=LAST_HEIGHT).map(header).collect();
+    for headers in headers.chunks(700) {
+        let (tx, new) = relayer.append(headers);
+        let cycles = tx.run(Passed);
+        println!(
+            "append {} headers of testnet4: {cycles} cycles",
+            headers.len()
+        );
+        relayer = new;
+    }
+    let tip = relayer.tip();
+    assert_eq!(tip.height, LAST_HEIGHT);
+    assert_eq!(tip.period_bits, NEXT_PERIOD_BITS);
+    assert_eq!(tip.prev_period_bits, PERIOD_START.1);
+    assert_eq!(tip.period_start_time, time(80640));
+
+    let period_start = &relayer.blocks[relayer.index_of(78624)];
+    assert_eq!((period_start.time(), period_start.bits), PERIOD_START);
+    // It's as early as possible.
+    assert_eq!(time(78623) - time(78624), 600);
+}
+
+#[test]
+fn difficulty_of_each_block_is_fixed() {
+    let mut history = Mmr::new(0, vec![]).unwrap();
+    history.push(Mmr::leaf(&early_checkpoint())).unwrap();
+    let mut chain = Chain::new(Network::Testnet4, early_checkpoint(), history).unwrap();
+    let mut min_difficulty_count = 0;
+    for height in 78611..=LAST_HEIGHT {
+        let raw = header(height);
+        let bits = header_of(&raw).bits.to_consensus();
+        for other in [MIN_BITS, chain.tip().period_bits, chain.tip().bits] {
+            if other != bits {
+                let mut changed = raw;
+                changed[72..76].copy_from_slice(&other.to_le_bytes());
+                let result = chain.push(&changed);
+                assert_eq!(result, Err(Error::HeaderBitsIsIncorrect), "{height}");
+            }
+        }
+        chain.push(&raw).unwrap();
+        min_difficulty_count += u32::from(bits == MIN_BITS);
+    }
+    // Both kinds of blocks are common.
+    assert_eq!(min_difficulty_count, 1746);
+}
+
+#[test]
+fn replace_1000_blocks_across_a_difficulty_adjustment() {
+    let fork = LAST_HEIGHT - 1001;
+    let headers: Vec<_> = (78611..=fork).map(header).collect();
+    let relayer = Relayer::new(Network::Testnet4, early_checkpoint()).appended(&headers);
+    let old = (fork + 1..LAST_HEIGHT).fold(relayer, |old, height| {
+        old.appended(&[sibling(old.tip(), height)])
+    });
+    let headers: Vec<_> = (fork + 1..=LAST_HEIGHT).map(header).collect();
+    // The work is the same.
+    old.switch(fork, &headers[..1000])
+        .0
+        .run(failed(Error::ChainworkIsNotGreater));
+    let (tx, new) = old.switch(fork, &headers);
+    println!("replace 1000 blocks of testnet4: {} cycles", tx.run(Passed));
+    assert_eq!(new.tip().period_bits, NEXT_PERIOD_BITS);
 }

@@ -177,7 +177,7 @@ than `snapshot_retention`. The owner is checked by the lock.
 - Testnet3 is not supported.
 - Only the rules above are checked. For example, the version of blocks, transactions, and the
   signatures of signet blocks are not checked.
-- A header takes about 41,000 cycles. To replace 1000 blocks takes about 49 million cycles and 112 KB
+- A header takes about 41,000 cycles. To replace 1000 blocks takes 49 to 51 million cycles and 112 KB
   of witness.
 
 [permissionless lock]: ../permissionless-lock
