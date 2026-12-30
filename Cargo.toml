@@ -7,6 +7,7 @@ members = [
   # @@INSERTION_POINT@@
   "contracts/ckb-bitcoin-spv-type-lock",
   "contracts/can-update-without-ownership-lock",
+  "contracts/permissionless-lock",
   "tests",
 ]
 
