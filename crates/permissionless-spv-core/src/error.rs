@@ -19,6 +19,7 @@ pub enum Error {
     HeaderBitsIsIncorrect,
     HeaderPowIsInvalid,
     HeaderTimeIsTooOld,
+    HeaderTimeIsWarped,
 
     // 0x60 ~ 0x6f: Invalid proofs.
     ProofIsMalformed = 0x60,

@@ -4,6 +4,7 @@ mod create;
 mod mainnet;
 mod relayer;
 mod snapshot;
+mod testnet4;
 mod update;
 
 use ckb_testtool::{

@@ -16,9 +16,7 @@ pub struct Transition {
 pub fn create(rules: &Rules) -> Result<(Head, Guard)> {
     let network = Network::try_from(rules.network)?;
     // Otherwise, no header could be appended.
-    network
-        .target(rules.checkpoint.bits)?
-        .ok_or(Error::CheckpointIsInvalid)?;
+    network.period_target(&rules.checkpoint)?;
     let mut history = Mmr::new(0, Vec::new())?;
     history.push(Mmr::leaf(&rules.checkpoint))?;
     let head = Head {

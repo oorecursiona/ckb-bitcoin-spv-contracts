@@ -36,26 +36,27 @@ struct SpvTypeArgs {               // 65 bytes
     rules_hash: [u8; 32],          // blake2b_256(Rules)
 }
 
-struct Rules {                     // 162 bytes
-    network: u8,                   // 0: mainnet, 1: signet, 2: regtest
+struct Rules {                     // 166 bytes
+    network: u8,                   // 0: mainnet, 1: signet, 2: regtest, 3: testnet4
     snapshot_retention: u32,       // in CKB blocks
     lock_code_hash: [u8; 32],      // the permissionless lock
     lock_hash_type: u8,            // 2: data1, 4: data2
     checkpoint: Context,
 }
 
-struct Head {                      // 165 bytes
+struct Head {                      // 169 bytes
     role: u8,                      // 1
     generation: u64,
     context: Context,
     history_root: [u8; 32],
 }
 
-struct Context {                   // 124 bytes
+struct Context {                   // 128 bytes
     height: u32,
     block_hash: [u8; 32],
     chainwork: [u8; 32],
     bits: u32,
+    period_bits: u32,              // of the first block in this difficulty period
     prev_period_bits: u32,
     period_start_time: u32,
     last_times: [u32; 11],         // ordered by height, the first ones are not used if there are
@@ -105,8 +106,8 @@ the first output cell if there is no such input cell.
 | Create Snapshot   | -           | Snapshot    | Head, or none if it's in the outputs | - |
 | Destroy Snapshots | Snapshots   | -           | -              | rules           |
 
-Any other combination is rejected, and so are extra bytes in the witness. In particular, the Guard cell can't be updated alone, and the Head
-cell and the Guard cell can't be destroyed.
+Any other combination is rejected, and so are extra bytes in the witness. In particular, the Guard
+cell can't be updated alone, and the Head cell and the Guard cell can't be destroyed.
 
 This script can't be used as a lock. Cells which use it as their lock can't be unlocked, except those
 which also use it as their type.
@@ -119,6 +120,9 @@ both: a snapshot can't be recycled into a new one in the same transaction.
 - `uid` is `blake2b_256(first_input | index of the first output cell as u64)`.
 - Both cells use the lock in the rules, whose args is their type script hash.
 - The Head cell is the checkpoint. The generation and the fork heights are 0.
+- `period_bits` of the checkpoint is not easier than the limit of the network, and `bits` follows
+  from it: they are the same, except for the minimum difficulty of testnet4. The other fields of the
+  checkpoint are not checked.
 
 ### Append
 
@@ -130,6 +134,15 @@ lowest, and one or more 80-byte headers. For each header:
 - The block hash is not greater than the target.
 - The time is greater than the median time of the last 11 blocks, or of all blocks if there are fewer
   than 11.
+
+Testnet4 has more rules, which are defined in [BIP 94]:
+
+- Except for the first block of a difficulty period, if the time of a block is more than 20 minutes
+  after the previous block, it has to use the minimum difficulty. Otherwise, it has to use the
+  difficulty of the period, `period_bits`.
+- The difficulty adjustment is based on `period_bits` rather than the difficulty of the last block.
+- The first block of a difficulty period is not more than 600 seconds earlier than the previous
+  block.
 
 `since` of the Head cell is the absolute timestamp `max(times of headers) - 7200`, so CKB rejects the
 transaction if a block is more than 2 hours in the future.
@@ -161,11 +174,12 @@ than `snapshot_retention`. The owner is checked by the lock.
 
 ## Limits
 
-- Testnet3 and testnet4 are not supported, since they have special rules for the difficulty.
+- Testnet3 is not supported.
 - Only the rules above are checked. For example, the version of blocks, transactions, and the
   signatures of signet blocks are not checked.
 - A header takes about 41,000 cycles. To replace 1000 blocks takes about 49 million cycles and 112 KB
   of witness.
 
 [permissionless lock]: ../permissionless-lock
+[BIP 94]: https://github.com/bitcoin/bips/blob/master/bip-0094.mediawiki
 [`permissionless-spv-core`]: ../../crates/permissionless-spv-core

@@ -163,7 +163,7 @@ fn rules_are_checked() {
 #[test]
 fn network_and_checkpoint() {
     let mut relayer = Relayer::regtest();
-    relayer.rules.network = 3;
+    relayer.rules.network = 4;
     create(relayer)
         .0
         .run(TypeFailed(code::core(Error::NetworkIsUnknown)));
@@ -176,14 +176,54 @@ fn network_and_checkpoint() {
         (0, REGTEST_BITS),
         (0, 0x1d01_0000),
         (1, 0x1e03_77af),
+        (3, 0x1d01_0000),
     ] {
         let mut relayer = Relayer::regtest();
         relayer.rules.network = network;
         relayer.rules.checkpoint.bits = bits;
+        relayer.rules.checkpoint.period_bits = bits;
         relayer.blocks = vec![relayer.rules.checkpoint.clone()];
         create(relayer)
             .0
             .run(TypeFailed(code::core(Error::CheckpointIsInvalid)));
+    }
+
+    // Only testnet4 has the minimum difficulty. It's required if the time is more than 20 minutes
+    // after the previous block, except for the first block of a period.
+    let (min, other) = (0x1d00_ffff, 0x1905_f649);
+    let invalid = TypeFailed(code::core(Error::CheckpointIsInvalid));
+    for (network, height, gap, bits, period_bits, expected) in [
+        (3, 2015, 1200, other, other, Passed),
+        (3, 2015, 1200, min, other, invalid),
+        (3, 2015, 1201, min, other, Passed),
+        (3, 2015, 1201, other, other, invalid),
+        (3, 2015, -1, other, other, Passed),
+        (3, 2015, -1, min, other, invalid),
+        (3, 2015, 1200, min, min, Passed),
+        (3, 2015, 1201, min, min, Passed),
+        (3, 2015, 1200, other, min, invalid),
+        (3, 2015, 1200, other + 1, other, invalid),
+        (3, 2015, 1201, other + 1, other, invalid),
+        (3, 2016, 1201, min, other, invalid),
+        (3, 2016, 1201, other, other, Passed),
+        // The block after the genesis block.
+        (3, 1, 1200, other, other, Passed),
+        (3, 1, 1201, min, other, Passed),
+        (3, 1, 1201, other, other, invalid),
+        (0, 2015, 1201, min, other, invalid),
+        (0, 2015, 1201, other, other, Passed),
+        (1, 2015, 1201, min, other, invalid),
+        (1, 2015, 1201, other, other, Passed),
+    ] {
+        let mut relayer = Relayer::regtest();
+        relayer.rules.network = network;
+        let checkpoint = &mut relayer.rules.checkpoint;
+        checkpoint.height = height;
+        checkpoint.bits = bits;
+        checkpoint.period_bits = period_bits;
+        checkpoint.last_times[9] = checkpoint.last_times[10].wrapping_add_signed(-gap);
+        relayer.blocks = vec![relayer.rules.checkpoint.clone()];
+        create(relayer).0.run(expected);
     }
 }
 

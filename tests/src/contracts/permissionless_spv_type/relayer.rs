@@ -49,8 +49,9 @@ pub fn next_context(prev: &Context, raw: &HeaderBytes) -> Context {
         block_hash: header.block_hash().to_byte_array(),
         chainwork: (Work::from_le_bytes(prev.chainwork) + header.work()).to_le_bytes(),
         bits,
+        period_bits: if is_first { bits } else { prev.period_bits },
         prev_period_bits: if is_first {
-            prev.bits
+            prev.period_bits
         } else {
             prev.prev_period_bits
         },
@@ -123,6 +124,7 @@ impl Relayer {
             block_hash: [9; 32],
             chainwork,
             bits: REGTEST_BITS,
+            period_bits: REGTEST_BITS,
             prev_period_bits: 0x1234,
             period_start_time: 1_600_000_000,
             last_times,

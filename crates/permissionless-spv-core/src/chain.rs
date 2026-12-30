@@ -12,24 +12,24 @@ pub struct Chain {
     tip: Context,
     history: Mmr,
     chainwork: U256,
-    // The target and the work of the bits of the tip, they are the same in most cases.
-    target: U256,
-    work: U256,
+    // The target and the work of `tip.period_bits`, most blocks use them.
+    period_target: U256,
+    period_work: U256,
 }
 
 impl Chain {
     /// The tip has to be the last leaf of the history.
+    ///
+    /// Returns an error if the bits of the tip are inconsistent, the other fields are not checked.
     pub fn new(network: Network, tip: Context, history: Mmr) -> Result<Self> {
-        let target = network
-            .target(tip.bits)?
-            .ok_or(Error::CheckpointIsInvalid)?;
+        let period_target = network.period_target(&tip)?;
         Ok(Self {
             network,
             chainwork: U256::from_little_endian(&tip.chainwork),
             tip,
             history,
-            target,
-            work: work_from_target(target),
+            period_target,
+            period_work: work_from_target(period_target),
         })
     }
 
@@ -56,12 +56,15 @@ impl Chain {
             return Err(Error::HeaderPrevHashIsIncorrect);
         }
 
-        let bits = self.network.next_bits(&self.tip, self.target, height)?;
+        let time = header.time();
+        let bits = self
+            .network
+            .next_bits(&self.tip, self.period_target, height, time)?;
         if header.bits() != bits {
             return Err(Error::HeaderBitsIsIncorrect);
         }
-        let (target, work) = if bits == self.tip.bits {
-            (self.target, self.work)
+        let (target, work) = if bits == self.tip.period_bits {
+            (self.period_target, self.period_work)
         } else {
             let target = self.network.target(bits)?.ok_or(Error::Overflow)?;
             (target, work_from_target(target))
@@ -72,16 +75,20 @@ impl Chain {
             return Err(Error::HeaderPowIsInvalid);
         }
 
-        let time = header.time();
         if time <= self.tip.median_time_past() {
             return Err(Error::HeaderTimeIsTooOld);
+        }
+        if self.network.is_time_warped(&self.tip, height, time) {
+            return Err(Error::HeaderTimeIsWarped);
         }
 
         let chainwork = self.chainwork.checked_add(work).ok_or(Error::Overflow)?;
 
         let mut tip = self.tip.clone();
-        if height % RETARGET_INTERVAL == 0 {
-            tip.prev_period_bits = tip.bits;
+        let is_new_period = height % RETARGET_INTERVAL == 0;
+        if is_new_period {
+            tip.prev_period_bits = tip.period_bits;
+            tip.period_bits = bits;
             tip.period_start_time = time;
         }
         tip.height = height;
@@ -98,8 +105,10 @@ impl Chain {
         self.history.push(leaf)?;
         self.tip = tip;
         self.chainwork = chainwork;
-        self.target = target;
-        self.work = work;
+        if is_new_period {
+            self.period_target = target;
+            self.period_work = work;
+        }
         Ok(leaf)
     }
 }

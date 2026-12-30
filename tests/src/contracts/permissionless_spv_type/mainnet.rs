@@ -44,6 +44,7 @@ fn relayer_from(height: u32) -> Relayer {
         block_hash: tip.block_hash().to_byte_array(),
         chainwork: work.to_le_bytes(),
         bits: tip.bits.to_consensus(),
+        period_bits: tip.bits.to_consensus(),
         prev_period_bits: header_of(&last).bits.to_consensus(),
         period_start_time: period_start.time,
         last_times,

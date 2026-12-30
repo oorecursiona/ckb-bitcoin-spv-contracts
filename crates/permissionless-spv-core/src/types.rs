@@ -57,6 +57,11 @@ pub struct Context {
     /// Total work of the chain, up to and including this block.
     pub chainwork: Hash,
     pub bits: u32,
+    /// The bits of the first block in this difficulty period.
+    ///
+    /// It's different from the bits of this block only if this block uses the minimum difficulty,
+    /// which is allowed by testnet4.
+    pub period_bits: u32,
     pub prev_period_bits: u32,
     pub period_start_time: u32,
     /// Ordered by height, the last one is the time of this block.
@@ -250,7 +255,7 @@ impl Head {
 }
 
 impl Context {
-    pub const SIZE: usize = 4 + 32 + 32 + 4 + 4 + 4 + 4 * TIMES_COUNT;
+    pub const SIZE: usize = 4 + 32 + 32 + 4 + 4 + 4 + 4 + 4 * TIMES_COUNT;
 
     pub fn from_slice(slice: &[u8]) -> Result<Self> {
         Self::read(&mut Reader::new(slice, Self::SIZE)?)
@@ -262,6 +267,7 @@ impl Context {
             block_hash: reader.array()?,
             chainwork: reader.array()?,
             bits: reader.u32()?,
+            period_bits: reader.u32()?,
             prev_period_bits: reader.u32()?,
             period_start_time: reader.u32()?,
             last_times: reader.u32s()?,
@@ -274,6 +280,7 @@ impl Context {
             .put(&self.block_hash)
             .put(&self.chainwork)
             .put(&self.bits.to_le_bytes())
+            .put(&self.period_bits.to_le_bytes())
             .put(&self.prev_period_bits.to_le_bytes())
             .put(&self.period_start_time.to_le_bytes())
             .u32s(&self.last_times)
