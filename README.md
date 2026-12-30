@@ -15,8 +15,11 @@
 
 - [A type script for Bitcoin SPV clients.](contracts/ckb-bitcoin-spv-type-lock)
 
-- [A lock script for permissionless updates of Bitcoin SPV clients.](contracts/permissionless-lock)
-  (Not audited, and can't be used with the type script above.)
+- Bitcoin SPV clients that anyone can update (not audited):
+
+  - [Type script](contracts/permissionless-spv-type)
+
+  - [Lock script](contracts/permissionless-lock), it can't be used with the first type script.
 
 - For testing purpose only:
 
@@ -43,8 +46,8 @@ against `checksums.txt`. Download `contract-binaries-<commit>` from a successful
 run to get the production `ckb-bitcoin-spv-type-lock` binary. The bundle includes
 `SHA256SUMS` (verify with `sha256sum -c SHA256SUMS`) and `manifest.json` with
 the source commit, build image digest, byte length, SHA-256, and CKB data hash.
-The test-only lock and the unaudited `permissionless-lock` are checked by CI but
-are not packaged.
+The test-only lock and the unaudited `permissionless-lock` and
+`permissionless-spv-type` are checked by CI but are not packaged.
 
 To publish these same files to GitHub Releases, configure a tag ruleset for
 `v*` that restricts creation to release maintainers and prevents tag updates

@@ -1205,6 +1205,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "permissionless-spv-core"
+version = "0.1.0"
+dependencies = [
+ "bitcoin",
+ "bitcoin_hashes",
+ "ckb-hash",
+ "primitive-types",
+]
+
+[[package]]
+name = "permissionless-spv-type"
+version = "0.1.0"
+dependencies = [
+ "ckb-hash",
+ "ckb-std",
+ "permissionless-spv-core",
+]
+
+[[package]]
 name = "phf"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1606,6 +1625,7 @@ dependencies = [
  "ckb-testtool",
  "env_logger",
  "log",
+ "permissionless-spv-core",
  "serde_json",
  "walkdir",
 ]

@@ -1,3 +1,4 @@
 6bbea4820329050e1fc65f9c15cab5948b824c73aa3430d7d92b793c53ca66b6  build/release/can-update-without-ownership-lock
 abe3a462d2e0eeef8ea474c93cdbd1d67217e870799caf41bf9549475171a691  build/release/ckb-bitcoin-spv-type-lock
 ad1743e07521588eec419d7ac5d25a43a2e816bdcf92042e064591adb16f5fb9  build/release/permissionless-lock
+ceaf13316adf60bf831c77673ad91112c5b49cc610f51f0e53fec735b1cef542  build/release/permissionless-spv-type

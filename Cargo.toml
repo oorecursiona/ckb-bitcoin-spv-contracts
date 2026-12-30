@@ -8,6 +8,8 @@ members = [
   "contracts/ckb-bitcoin-spv-type-lock",
   "contracts/can-update-without-ownership-lock",
   "contracts/permissionless-lock",
+  "contracts/permissionless-spv-type",
+  "crates/permissionless-spv-core",
   "tests",
 ]
 

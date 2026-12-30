@@ -1,0 +1,16 @@
+[package]
+name = "permissionless-spv-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Data structures and state transitions of the permissionless Bitcoin SPV client."
+homepage = "https://github.com/ckb-cell/ckb-bitcoin-spv-contracts"
+repository = "https://github.com/ckb-cell/ckb-bitcoin-spv-contracts"
+
+[dependencies]
+bitcoin_hashes = { version = "0.13", default-features = false }
+ckb-hash = { version = "0.112.1", default-features = false, features = ["ckb-contract"] }
+primitive-types = { version = "0.12.2", default-features = false }
+
+[dev-dependencies]
+bitcoin = "0.31"

@@ -1,11 +1,10 @@
 # Permissionless Lock
 
 > [!WARNING]
-> This contract has not been audited, and the type script it is designed to work with (`SpvType`)
-> has not been implemented yet.
+> This contract has not been audited.
 
 A lock script for the state cells (the **Head** cell and the **Guard** cell) of a Bitcoin SPV
-instance. It doesn't verify any signature: anyone can consume these cells, but they have to be
+instance, which use the [type script] `SpvType`. It doesn't verify any signature: anyone can consume these cells, but they have to be
 recreated in the same transaction.
 
 ## Script
@@ -24,7 +23,7 @@ Lock Script:
 The Head cell and the Guard cell share the same type script. They are told apart by their `role`,
 **which has to be the first byte of the cell data**. So the data has to be encoded in a fixed layout
 such as a molecule `struct`. A molecule `table`, which starts with its total size, or a version field
-before the role doesn't work. This has to be settled with `SpvType` before this lock is deployed.
+before the role doesn't work.
 
 - The hash type is not "type", and `args` is exactly 32 bytes.
 
@@ -60,5 +59,6 @@ This lock only keeps the roles and the capacities of the consumed cells. `SpvTyp
 - Ensure that an instance has exactly one Head cell and one Guard cell, and that each state
   transition is valid.
 
-Once `SpvType` is implemented, integration tests have to cover all of them, especially that the
-transaction in the test `update_guard`, which this lock accepts, is rejected by `SpvType`.
+They are covered by the tests of [`SpvType`][type script], which run together with this lock.
+
+[type script]: ../permissionless-spv-type

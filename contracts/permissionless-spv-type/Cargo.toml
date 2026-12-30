@@ -1,0 +1,13 @@
+[package]
+name = "permissionless-spv-type"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "A type script for Bitcoin SPV clients that anyone can update."
+homepage = "https://github.com/ckb-cell/ckb-bitcoin-spv-contracts"
+repository = "https://github.com/ckb-cell/ckb-bitcoin-spv-contracts"
+
+[dependencies]
+ckb-hash = { version = "0.112.1", default-features = false, features = ["ckb-contract"] }
+ckb-std = { version = "0.15.1", default-features = false, features = ["allocator", "ckb-types"] }
+permissionless-spv-core = { path = "../../crates/permissionless-spv-core" }
